@@ -117,7 +117,7 @@ async def get_order_history(
     user_id: int,
     limit: int = 5,
 ) -> str:
-    """Retrieve past purchase receipts and order history for a customer.
+    """Retrieve past purchase receipts and order history for a customer >.
     
     Use this tool whenever the customer:
     - Asks "What did I order previously?", "What did I buy last week?", or "Show my previous orders"
