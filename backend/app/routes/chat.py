@@ -1,6 +1,7 @@
 import base64
 import json
-from typing import Any, Optional
+from typing import Any
+
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel, Field
@@ -14,7 +15,7 @@ router = APIRouter(prefix="/api/chat", tags=["Agent Chat"])
 class ChatRequest(BaseModel):
     message: str = Field(..., description="Customer message or grocery query")
     user_id: int = Field(default=1, description="Customer unique ID")
-    image_base64: Optional[str] = Field(None, description="Optional base64-encoded image string")
+    image_base64: str | None = Field(None, description="Optional base64-encoded image string")
     stream: bool = Field(default=False, description="Enable SSE streaming output")
 
 
@@ -46,14 +47,14 @@ async def chat_endpoint(request: ChatRequest):
             user_id=request.user_id,
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Agent error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Agent error: {e!s}")
 
 
 @router.post("/upload", response_model=ChatResponse)
 async def chat_with_file_upload(
     message: str = Form(...),
     user_id: int = Form(1),
-    file: Optional[UploadFile] = File(None),
+    file: UploadFile | None = File(None),
 ):
     """Handle multipart chat requests with direct image file upload (PNG/JPEG)."""
     image_base64 = None

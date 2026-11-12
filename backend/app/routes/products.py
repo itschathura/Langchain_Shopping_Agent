@@ -1,4 +1,5 @@
-from typing import Any, Optional
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,10 +11,10 @@ router = APIRouter(prefix="/api/products", tags=["Products"])
 
 @router.get("", response_model=list[dict[str, Any]])
 async def list_products(
-    query: Optional[str] = Query(None, description="Search term in product name or description"),
-    category: Optional[str] = Query(None, description="Filter by category"),
-    is_organic: Optional[bool] = Query(None, description="Filter organic items"),
-    max_price: Optional[float] = Query(None, ge=0.0, description="Max item price cap"),
+    query: str | None = Query(None, description="Search term in product name or description"),
+    category: str | None = Query(None, description="Filter by category"),
+    is_organic: bool | None = Query(None, description="Filter organic items"),
+    max_price: float | None = Query(None, ge=0.0, description="Max item price cap"),
     skip: int = Query(0, ge=0, description="Pagination skip offset"),
     limit: int = Query(50, ge=1, le=100, description="Pagination limit"),
     db: AsyncSession = Depends(get_db),

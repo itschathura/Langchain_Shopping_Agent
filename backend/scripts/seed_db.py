@@ -1,13 +1,12 @@
 import asyncio
 import os
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 # Ensure backend root is on sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import AsyncSessionLocal, Base, engine
 from app.models.order import Order
@@ -496,7 +495,7 @@ async def seed_database() -> None:
                 ],
                 total_amount=19.49,
                 status="completed",
-                created_at=datetime.now(timezone.utc) - timedelta(days=10),
+                created_at=datetime.now(UTC) - timedelta(days=10),
             )
 
             order_2 = Order(
@@ -507,7 +506,7 @@ async def seed_database() -> None:
                 ],
                 total_amount=13.37,
                 status="completed",
-                created_at=datetime.now(timezone.utc) - timedelta(days=25),
+                created_at=datetime.now(UTC) - timedelta(days=25),
             )
 
             session.add_all([order_1, order_2])

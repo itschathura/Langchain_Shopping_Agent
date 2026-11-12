@@ -1,0 +1,38 @@
+name: Nightly Live LLM Evaluation Suite
+
+on:
+  schedule:
+    # Runs every day at 02:00 UTC (during low traffic)
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  live-evals:
+    name: Rate-Limited Gemini 1.5 Flash Evals (15 RPM Safe)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+          enable-cache: true
+
+      - name: Set up Python 3.13
+        run: uv python install 3.13
+
+      - name: Install Backend Dependencies
+        working-directory: backend
+        run: |
+          uv sync --dev
+
+      - name: Run Live LLMOps Evaluation Suite
+        working-directory: backend
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DATABASE_URL: "sqlite+aiosqlite:///:memory:"
+        run: uv run python scripts/run_evals.py
+

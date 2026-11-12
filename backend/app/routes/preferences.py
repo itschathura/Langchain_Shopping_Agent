@@ -1,4 +1,5 @@
-from typing import Any, Optional
+from typing import Any
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,9 +11,9 @@ router = APIRouter(prefix="/api/users", tags=["User Preferences"])
 
 
 class UpdatePreferencesRequest(BaseModel):
-    prefers_organic: Optional[bool] = Field(None, description="Set default organic preference")
-    max_price_limit: Optional[float] = Field(None, ge=0.0, description="Max budget cap per product in USD")
-    notes: Optional[str] = Field(None, description="Dietary notes, allergies, or shopping habits")
+    prefers_organic: bool | None = Field(None, description="Set default organic preference")
+    max_price_limit: float | None = Field(None, ge=0.0, description="Max budget cap per product in USD")
+    notes: str | None = Field(None, description="Dietary notes, allergies, or shopping habits")
 
 
 @router.get("/{user_id}/preferences", response_model=dict[str, Any])

@@ -1,6 +1,6 @@
-import json
-import pytest
 from unittest.mock import patch
+
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.tools import (
@@ -28,15 +28,14 @@ def test_agent_tools_registration():
 async def test_tool_search_products(db_session: AsyncSession):
     """Test calling the search_products LangChain tool."""
     with patch("app.agent.tools.AsyncSessionLocal", TestAsyncSessionLocal):
-        result_json_str = await search_products.ainvoke({
+        result_str = await search_products.ainvoke({
             "query": "honey",
             "is_organic": True,
             "max_price": 20.0,
         })
-        results = json.loads(result_json_str)
-        assert len(results) == 1
-        assert results[0]["name"] == "Organic Raw Wildflower Honey"
-        assert results[0]["price"] == 14.99
+        assert "Found 1 product(s):" in result_str
+        assert "Organic Raw Wildflower Honey" in result_str
+        assert "$14.99" in result_str
 
 
 @pytest.mark.asyncio
@@ -53,11 +52,10 @@ async def test_tool_search_products_no_match(db_session: AsyncSession):
 async def test_tool_get_order_history(db_session: AsyncSession):
     """Test calling the get_order_history LangChain tool."""
     with patch("app.agent.tools.AsyncSessionLocal", TestAsyncSessionLocal):
-        result_json_str = await get_order_history.ainvoke({"user_id": 1})
-        orders = json.loads(result_json_str)
-        assert len(orders) == 1
-        assert orders[0]["user_id"] == 1
-        assert orders[0]["total_amount"] == 14.99
+        result_str = await get_order_history.ainvoke({"user_id": 1})
+        assert "Order history for User ID 1" in result_str
+        assert "Organic Raw Wildflower Honey" in result_str
+        assert "$14.99" in result_str
 
 
 @pytest.mark.asyncio
@@ -70,6 +68,6 @@ async def test_tool_save_user_preference(db_session: AsyncSession):
             "max_price_limit": 18.50,
             "notes": "Updated budget",
         })
-        assert "Preferences successfully updated for user 1" in result_str
-        assert "18.5" in result_str
+        assert "Successfully updated preferences for User ID 1" in result_str
+        assert "18.50" in result_str
 

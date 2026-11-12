@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 
 BASE_SYSTEM_PROMPT = """You are an expert AI Grocery Shopping Assistant for an online marketplace.
 Your goal is to help customers discover food products, check prices, manage dietary preferences, and review past orders.
@@ -20,7 +20,7 @@ Core Operating Guidelines:
 
 def build_system_prompt(
     user_id: int,
-    preferences: Optional[dict[str, Any]] = None,
+    preferences: dict[str, Any] | None = None,
 ) -> str:
     """Dynamically builds the system instruction with PostgreSQL user preferences injected."""
     if preferences:

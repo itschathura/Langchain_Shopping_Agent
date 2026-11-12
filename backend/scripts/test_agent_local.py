@@ -8,6 +8,7 @@ sys.stdout.reconfigure(line_buffering=True)
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from langchain_core.messages import HumanMessage
+
 from app.agent.graph import shopping_graph
 
 

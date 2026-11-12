@@ -1,4 +1,3 @@
-from typing import Any, Optional
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
@@ -7,25 +6,24 @@ from app.services.order_service import get_order_history as svc_get_order_histor
 from app.services.product_service import search_products as svc_search_products
 from app.services.user_service import save_user_preference as svc_save_user_preference
 
-
 # ==============================================================================
 # Pydantic Input Schemas for High Tool-Calling Accuracy
 # ==============================================================================
 
 class SearchProductsInput(BaseModel):
-    query: Optional[str] = Field(
+    query: str | None = Field(
         default=None,
         description="Search keyword to match in product title or description (e.g., 'honey', 'oats', 'milk', 'crackers', 'coffee'). Use concise terms.",
     )
-    is_organic: Optional[bool] = Field(
+    is_organic: bool | None = Field(
         default=None,
         description="Set to True to filter strictly for certified organic items, False for conventional non-organic items, or omit/null for any.",
     )
-    max_price: Optional[float] = Field(
+    max_price: float | None = Field(
         default=None,
         description="Maximum item price in USD (e.g. 20.0). Only returns items with price less than or equal to this limit.",
     )
-    category: Optional[str] = Field(
+    category: str | None = Field(
         default=None,
         description="Product department/category (e.g. 'Honey & Sweeteners', 'Pantry & Grains', 'Dairy & Alternatives', 'Snacks', 'Beverages', 'Produce', 'Oils & Condiments').",
     )
@@ -45,15 +43,15 @@ class SaveUserPreferenceInput(BaseModel):
     user_id: int = Field(
         description="The customer's unique integer ID.",
     )
-    prefers_organic: Optional[bool] = Field(
+    prefers_organic: bool | None = Field(
         default=None,
         description="Whether the user prefers organic products by default (True or False).",
     )
-    max_price_limit: Optional[float] = Field(
+    max_price_limit: float | None = Field(
         default=None,
         description="Default maximum budget/spending limit per item in USD.",
     )
-    notes: Optional[str] = Field(
+    notes: str | None = Field(
         default=None,
         description="Any specific dietary preferences, allergies, or notes (e.g. 'Gluten-free diet, strict budget under $15').",
     )
@@ -65,10 +63,10 @@ class SaveUserPreferenceInput(BaseModel):
 
 @tool(args_schema=SearchProductsInput)
 async def search_products(
-    query: Optional[str] = None,
-    is_organic: Optional[bool] = None,
-    max_price: Optional[float] = None,
-    category: Optional[str] = None,
+    query: str | None = None,
+    is_organic: bool | None = None,
+    max_price: float | None = None,
+    category: str | None = None,
 ) -> str:
     """Search and filter the store catalog for grocery products, snacks, beverages, and pantry items.
     
@@ -155,9 +153,9 @@ async def get_order_history(
 @tool(args_schema=SaveUserPreferenceInput)
 async def save_user_preference(
     user_id: int,
-    prefers_organic: Optional[bool] = None,
-    max_price_limit: Optional[float] = None,
-    notes: Optional[str] = None,
+    prefers_organic: bool | None = None,
+    max_price_limit: float | None = None,
+    notes: str | None = None,
 ) -> str:
     """Save or update customer dietary rules, price budget limits, or shopping preferences.
     

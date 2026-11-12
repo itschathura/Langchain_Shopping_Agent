@@ -1,4 +1,3 @@
-from typing import Optional
 from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import BaseModel, Field
 
@@ -68,6 +67,6 @@ async def classify_input_intent(query: str) -> GuardrailDecision:
         return GuardrailDecision(
             is_shopping_related=True,
             confidence=0.5,
-            reason=f"Classification fallback due to: {str(e)}",
+            reason=f"Classification fallback due to: {e!s}",
         )
 

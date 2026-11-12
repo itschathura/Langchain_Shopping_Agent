@@ -1,6 +1,7 @@
 import re
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,66 +23,53 @@ PRODUCT_ID_REGEX = re.compile(r"(?:ID\s*#?|product\s*id:?\s*)(\d+)", re.IGNORECA
 NUMBERED_ITEM_REGEX = re.compile(r"^\s*\d+[\.\)]\s+", re.MULTILINE)
 
 
-async def validate_agent_output(
+def validate_output_rules(
     response_text: str,
-    max_price_limit: Optional[float] = None,
-    prefers_organic: Optional[bool] = None,
-    session: Optional[AsyncSession] = None,
+    catalog: dict[int, Any] | None = None,
+    max_price_limit: float | None = None,
+    prefers_organic: bool | None = None,
 ) -> OutputValidationResult:
-    """Anti-hallucination code validator ($0, deterministic).
+    """Pure-code deterministic output validator (<1ms, $0.00 cost).
     
-    1. Validates that referenced product IDs exist in PostgreSQL.
-    2. Verifies quoted prices match database prices.
-    3. Verifies compliance with user budget and organic preferences.
-    4. Enforces numbered list format compliance.
+    Validates:
+    1. Numbered list format compliance.
+    2. Catalog existence of cited product IDs (anti-hallucination).
+    3. User budget limit adherence.
+    4. User organic preference adherence.
     """
     hallucinations = []
     preference_violations = []
 
-    # Check numbered list format
+    # 1. Check numbered list format
     numbered_matches = NUMBERED_ITEM_REGEX.findall(response_text)
     is_numbered_list = len(numbered_matches) >= 1
 
-    # Extract Product IDs if cited
+    # 2. Extract Product IDs if cited
     cited_ids = [int(match) for match in PRODUCT_ID_REGEX.findall(response_text)]
 
-    # We validate cited products against the database
-    async def _check_db(sess: AsyncSession):
+    # 3. Validate against catalog if provided
+    if catalog is not None and cited_ids:
         for pid in cited_ids:
-            stmt = select(Product).where(Product.id == pid)
-            res = await sess.execute(stmt)
-            product = res.scalar_one_or_none()
-
+            product = catalog.get(pid)
             if not product:
                 hallucinations.append(f"Product ID #{pid} does not exist in catalog.")
                 continue
 
-            # Verify organic constraint if required
-            if prefers_organic is True and not product.is_organic:
+            # Check price/budget cap
+            price = float(product.price if hasattr(product, "price") else product["price"])
+            if max_price_limit is not None and price > max_price_limit:
+                name = product.name if hasattr(product, "name") else product["name"]
                 preference_violations.append(
-                    f"Product '{product.name}' is conventional, violating user's organic preference."
+                    f"Product '{name}' (${price:.2f}) exceeds budget cap of ${max_price_limit:.2f}."
                 )
 
-            # Verify budget constraint if required
-            if max_price_limit is not None and float(product.price) > max_price_limit:
+            # Check organic requirement
+            is_org = bool(product.is_organic if hasattr(product, "is_organic") else product["is_organic"])
+            if prefers_organic is True and not is_org:
+                name = product.name if hasattr(product, "name") else product["name"]
                 preference_violations.append(
-                    f"Product '{product.name}' (${product.price:.2f}) exceeds budget cap of ${max_price_limit:.2f}."
+                    f"Product '{name}' is conventional, violating user's organic preference."
                 )
-
-    if session:
-        await _check_db(session)
-    else:
-        try:
-            import asyncio
-
-            async def _run():
-                async with AsyncSessionLocal() as sess:
-                    await _check_db(sess)
-
-            await asyncio.wait_for(_run(), timeout=0.5)
-        except Exception:
-            # If DB is temporarily offline, pass without blocking
-            pass
 
     is_valid = len(hallucinations) == 0
 
@@ -93,3 +81,40 @@ async def validate_agent_output(
         is_numbered_list=is_numbered_list,
     )
 
+
+async def validate_agent_output(
+    response_text: str,
+    max_price_limit: float | None = None,
+    prefers_organic: bool | None = None,
+    session: AsyncSession | None = None,
+) -> OutputValidationResult:
+    """Async wrapper that fetches cited products from DB and validates."""
+    cited_ids = [int(match) for match in PRODUCT_ID_REGEX.findall(response_text)]
+    catalog: dict[int, Any] = {}
+
+    if cited_ids:
+        if session:
+            for pid in cited_ids:
+                stmt = select(Product).where(Product.id == pid)
+                res = await session.execute(stmt)
+                p = res.scalar_one_or_none()
+                if p:
+                    catalog[pid] = p
+        else:
+            try:
+                async with AsyncSessionLocal() as sess:
+                    for pid in cited_ids:
+                        stmt = select(Product).where(Product.id == pid)
+                        res = await sess.execute(stmt)
+                        p = res.scalar_one_or_none()
+                        if p:
+                            catalog[pid] = p
+            except Exception:
+                pass
+
+    return validate_output_rules(
+        response_text=response_text,
+        catalog=catalog if (session or cited_ids) else None,
+        max_price_limit=max_price_limit,
+        prefers_organic=prefers_organic,
+    )
