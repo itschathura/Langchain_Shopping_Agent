@@ -42,7 +42,7 @@ services:
     container_name: shopping_agent_frontend
     restart: unless-stopped
     environment:
-      BACKEND_INTERNAL_URL: http://backend:8000/api/
+      BACKEND_INTERNAL_URL: http://backend:8000
       PORT: 3000
     ports:
       - "3000:3000"
