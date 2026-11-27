@@ -49,11 +49,19 @@ def guardrail_node(state: AgentState) -> dict[str, Any]:
     return {"guardrail_status": {"passed": True}}
 
 
-def load_context_node(state: AgentState) -> dict[str, Any]:
-    """Loads active customer preferences if not already injected in state."""
+async def load_context_node(state: AgentState) -> dict[str, Any]:
+    """Loads active customer preferences from PostgreSQL if not already injected in state."""
     if state.get("active_preferences") is not None:
         return {}
-    return {"active_preferences": None}
+    user_id = state.get("user_id", 1)
+    try:
+        from app.database import AsyncSessionLocal
+        from app.services.user_service import get_user_preference
+        async with AsyncSessionLocal() as session:
+            pref = await get_user_preference(session=session, user_id=user_id)
+            return {"active_preferences": pref}
+    except Exception:
+        return {"active_preferences": None}
 
 
 def _get_model():
@@ -72,15 +80,15 @@ def _get_model():
         return fake_llm
 
     llm = ChatGoogleGenerativeAI(
-        model="gemini-1.5-flash",
+        model="gemini-3.5-flash-lite",
         google_api_key=api_key,
         temperature=0.2,
     )
     return llm.bind_tools(ALL_TOOLS)
 
 
-def agent_node(state: AgentState) -> dict[str, Any]:
-    """Core multimodal agent node executing Gemini 1.5 Flash."""
+async def agent_node(state: AgentState) -> dict[str, Any]:
+    """Core multimodal agent node executing Gemini 3.5 Flash."""
     user_id = state.get("user_id", 1)
     preferences = state.get("active_preferences")
     image_data = state.get("image_data")
@@ -103,9 +111,12 @@ def agent_node(state: AgentState) -> dict[str, Any]:
         else:
             processed_messages.append(msg)
 
-    # 3. Call model
+    # 3. Call model asynchronously
     model = _get_model()
-    response = model.invoke(processed_messages)
+    if hasattr(model, "ainvoke"):
+        response = await model.ainvoke(processed_messages)
+    else:
+        response = model.invoke(processed_messages)
     return {"messages": [response]}
 
 

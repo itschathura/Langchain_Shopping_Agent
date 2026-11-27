@@ -12,6 +12,23 @@ from app.agent.graph import shopping_graph
 router = APIRouter(prefix="/api/chat", tags=["Agent Chat"])
 
 
+def _extract_text(content: Any) -> str:
+    """Robust extractor ensuring response text is always a string."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict) and "text" in item:
+                parts.append(item["text"])
+            elif hasattr(item, "text"):
+                parts.append(str(item.text))
+        return "".join(parts)
+    return str(content)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(..., description="Customer message or grocery query")
     user_id: int = Field(default=1, description="Customer unique ID")
@@ -31,15 +48,15 @@ async def chat_endpoint(request: ChatRequest):
     try:
         user_message = HumanMessage(content=request.message)
 
-        # Execute compiled LangGraph workflow
-        result = shopping_graph.invoke({
+        # Execute compiled LangGraph workflow asynchronously
+        result = await shopping_graph.ainvoke({
             "messages": [user_message],
             "user_id": request.user_id,
             "image_data": request.image_base64,
         })
 
         last_msg = result["messages"][-1]
-        response_text = last_msg.content if isinstance(last_msg, AIMessage) else str(last_msg.content)
+        response_text = _extract_text(getattr(last_msg, "content", str(last_msg)))
 
         return ChatResponse(
             response=response_text,
@@ -78,14 +95,14 @@ async def chat_stream_endpoint(request: ChatRequest):
     async def event_generator():
         try:
             user_message = HumanMessage(content=request.message)
-            result = shopping_graph.invoke({
+            result = await shopping_graph.ainvoke({
                 "messages": [user_message],
                 "user_id": request.user_id,
                 "image_data": request.image_base64,
             })
 
             last_msg = result["messages"][-1]
-            response_text = last_msg.content if isinstance(last_msg, AIMessage) else str(last_msg.content)
+            response_text = _extract_text(getattr(last_msg, "content", str(last_msg)))
 
             # Stream words/tokens to simulate live typing
             words = response_text.split(" ")
