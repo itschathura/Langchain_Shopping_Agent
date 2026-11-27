@@ -1,8 +1,11 @@
 /** @type {import('next').NextConfig} */
+const backendHost = process.env.BACKEND_INTERNAL_URL || 'http://backend:8000';
+
 const nextConfig = {
   reactStrictMode: true,
   output: 'standalone',
   images: {
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: 'https',
@@ -14,7 +17,7 @@ const nextConfig = {
     return [
       {
         source: '/api/:path*',
-        destination: process.env.BACKEND_INTERNAL_URL || 'http://127.0.0.1:8000/api/:path*',
+        destination: `${backendHost.replace(/\/+api\/?$/, '').replace(/\/+$/, '')}/api/:path*`,
       },
     ];
   },

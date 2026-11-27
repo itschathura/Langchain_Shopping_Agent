@@ -112,7 +112,7 @@ export function ChatDrawer({ userId, userPreferencesSummary }: ChatDrawerProps) 
 
     setMessages((prev) => [...prev, userMsg]);
     setInputMessage("");
-    const sentImageFile = selectedImage;
+    const sentImageBase64 = imagePreview;
     removeImage();
     setIsLoading(true);
 
@@ -121,41 +121,26 @@ export function ChatDrawer({ userId, userPreferencesSummary }: ChatDrawerProps) 
       let guardrailStatus: { passed: boolean; reason?: string } = { passed: true };
       let outputValidation: any = null;
 
-      if (sentImageFile) {
-        // Multipart upload for photo queries
-        const formData = new FormData();
-        formData.append("message", text || "Please inspect this product image and find matching items.");
-        formData.append("user_id", userId.toString());
-        formData.append("file", sentImageFile);
+      // Send JSON chat query with optional base64 image
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: text || "Please inspect this product image and find matching items in the store catalog.",
+          user_id: userId,
+          image_base64: sentImageBase64 || null,
+        }),
+      });
 
-        const res = await fetch("/api/chat/upload", {
-          method: "POST",
-          body: formData,
-        });
-        const data = await res.json();
-        responseText = data.response;
-        guardrailStatus = data.guardrail_status;
-        outputValidation = data.output_validation;
-      } else {
-        // JSON chat query
-        const res = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: text,
-            user_id: userId,
-          }),
-        });
-
-        if (!res.ok) {
-          throw new Error(`HTTP error! status: ${res.status}`);
-        }
-
-        const data = await res.json();
-        responseText = data.response;
-        guardrailStatus = data.guardrail_status;
-        outputValidation = data.output_validation;
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || `HTTP error! status: ${res.status}`);
       }
+
+      const data = await res.json();
+      responseText = data.response;
+      guardrailStatus = data.guardrail_status;
+      outputValidation = data.output_validation;
 
       const botMsg: Message = {
         id: `bot-${Date.now()}`,
